@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S Arc Reactor HUD</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: transparent;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100vw;
+    height: 100vh;
+    user-select: none;
+    cursor: pointer;
+  }
+  #canvas-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .hud-overlay {
+    position: absolute;
+    bottom: 8px;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: color 0.4s ease;
+    text-shadow: 0 0 10px currentColor;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="canvas-container">
+  <canvas id="reactorCanvas"></canvas>
+  <div id="hudStatus" class="hud-overlay">SYSTEM READY</div>
+</div>
+
+<script>
+const canvas = document.getElementById('reactorCanvas');
+const ctx = canvas.getContext('2d');
+const hudStatus = document.getElementById('hudStatus');
+
+let width, height, centerX, centerY, radius;
+
+// State color schemes
+const THEMES = {
+  idle:      { primary: '#00e5ff', secondary: 'rgba(0, 229, 255, 0.25)', core: '#e0f7fa', pulseSpeed: 0.03, particles: 90 },
+  listening: { primary: '#00e5ff', secondary: 'rgba(0, 229, 255, 0.4)',  core: '#ffffff', pulseSpeed: 0.05, particles: 120 },
+  thinking:  { primary: '#ffb300', secondary: 'rgba(255, 179, 0, 0.35)', core: '#fff8e1', pulseSpeed: 0.08, particles: 150 },
+  speaking:  { primary: '#00e676', secondary: 'rgba(0, 230, 118, 0.4)', core: '#e8f5e9', pulseSpeed: 0.07, particles: 140 },
+  alert:     { primary: '#ff1744', secondary: 'rgba(255, 23, 68, 0.4)',  core: '#ffebee', pulseSpeed: 0.12, particles: 160 }
+};
+
+let currentState = 'idle';
+let currentTheme = THEMES.idle;
+let targetTheme = THEMES.idle;
+
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+  centerX = width / 2;
+  centerY = height / 2;
+  radius = Math.min(centerX, centerY) * 0.72;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// 3D Tilt orientation on mouse move
+let mouseX = 0, mouseY = 0;
+let targetTiltX = 0, targetTiltY = 0;
+let tiltX = 0, tiltY = 0;
+
+window.addEventListener('mousemove', (e) => {
+  mouseX = (e.clientX - centerX) / centerX;
+  mouseY = (e.clientY - centerY) / centerY;
+  targetTiltX = mouseX * 0.25;
+  targetTiltY = -mouseY * 0.25;
+});
+
+// Particles
+const particleList = [];
+for (let i = 0; i < 160; i++) {
+  particleList.push({
+    angle: Math.random() * Math.PI * 2,
+    dist: 0.2 + Math.random() * 0.75,
+    speed: 0.005 + Math.random() * 0.015,
+    size: 1 + Math.random() * 2.2,
+    orbitDistort: Math.random() * 10
+  });
+}
+
+let rotation = 0;
+let pulse = 0;
+
+function drawRing(r, startAngle, endAngle, width, strokeStyle, shadowBlur = 10) {
+  ctx.save();
+  ctx.lineWidth = width;
+  ctx.strokeStyle = strokeStyle;
+  ctx.shadowColor = strokeStyle;
+  ctx.shadowBlur = shadowBlur;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, startAngle, endAngle);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTickMarks(r, count, length, rotationOffset, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < count; i++) {
+    const angle = rotationOffset + (i * (Math.PI * 2 / count));
+    const x1 = Math.cos(angle) * (r - length / 2);
+    const y1 = Math.sin(angle) * (r - length / 2);
+    const x2 = Math.cos(angle) * (r + length / 2);
+    const y2 = Math.sin(angle) * (r + length / 2);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, width, height);
+
+  // Smooth tilt interpolation
+  tiltX += (targetTiltX - tiltX) * 0.08;
+  tiltY += (targetTiltY - tiltY) * 0.08;
+
+  pulse += currentTheme.pulseSpeed;
+  const pulseFactor = 1 + Math.sin(pulse) * 0.045;
+  rotation += 0.008;
+
+  ctx.save();
+  ctx.translate(centerX + tiltX * 25, centerY + tiltY * 25);
+  ctx.scale(1 + tiltY * 0.15, 1 - Math.abs(tiltX) * 0.05);
+
+  const primary = currentTheme.primary;
+  const sec = currentTheme.secondary;
+
+  // 1. Outer Glow Aura
+  const auraGrad = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius * 1.05);
+  auraGrad.addColorStop(0, sec);
+  auraGrad.addColorStop(0.7, 'rgba(0,0,0,0)');
+  ctx.fillStyle = auraGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 1.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Outer Segmented Ring
+  for (let i = 0; i < 8; i++) {
+    const s = rotation * 0.5 + i * (Math.PI / 4) + 0.05;
+    const e = s + (Math.PI / 4) - 0.1;
+    drawRing(radius * 0.95 * pulseFactor, s, e, 3, primary, 14);
+  }
+
+  // 3. Middle High-Density Ticks Ring (Rotating reverse)
+  drawTickMarks(radius * 0.78, 36, 12, -rotation * 0.8, primary);
+  drawRing(radius * 0.84, 0, Math.PI * 2, 1, sec, 4);
+  drawRing(radius * 0.72, 0, Math.PI * 2, 1, sec, 4);
+
+  // 4. Ten Arc Reactor Segment Blocks (Iron Man Mark VII style)
+  ctx.save();
+  for (let i = 0; i < 10; i++) {
+    const angle = rotation * 0.3 + (i * (Math.PI * 2 / 10));
+    ctx.rotate(Math.PI * 2 / 10);
+    ctx.fillStyle = primary;
+    ctx.shadowColor = primary;
+    ctx.shadowBlur = 12;
+    ctx.fillRect(radius * 0.52, -7, radius * 0.12, 14);
+  }
+  ctx.restore();
+
+  // 5. Swirling Energy Particles
+  for (let i = 0; i < currentTheme.particles; i++) {
+    const p = particleList[i];
+    p.angle += p.speed;
+    const currentR = radius * p.dist * pulseFactor;
+    const px = Math.cos(p.angle) * currentR;
+    const py = Math.sin(p.angle) * currentR;
+
+    ctx.save();
+    ctx.fillStyle = primary;
+    ctx.shadowColor = primary;
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.arc(px, py, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 6. Center Power Core (Super-glowing orb)
+  const coreR = radius * 0.32 * pulseFactor;
+  const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, coreR);
+  coreGrad.addColorStop(0, '#ffffff');
+  coreGrad.addColorStop(0.35, currentTheme.core);
+  coreGrad.addColorStop(0.85, primary);
+  coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+  ctx.save();
+  ctx.fillStyle = coreGrad;
+  ctx.shadowColor = primary;
+  ctx.shadowBlur = 30;
+  ctx.beginPath();
+  ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Center Inner Triangle / Ring
+  drawRing(radius * 0.18, 0, Math.PI * 2, 2, '#ffffff', 16);
+
+  ctx.restore();
+
+  requestAnimationFrame(render);
+}
+
+// Global hook called from PyQt5 Python bridge
+window.setReactorState = function(state) {
+  const norm = (state || 'idle').toLowerCase().trim();
+  let key = 'idle';
+  if (norm.includes('listening')) key = 'listening';
+  else if (norm.includes('thinking') || norm.includes('computing')) key = 'thinking';
+  else if (norm.includes('speaking') || norm.includes('playing')) key = 'speaking';
+  else if (norm.includes('alert') || norm.includes('error') || norm.includes('warning') || norm.includes('critical')) key = 'alert';
+  else key = 'idle';
+
+  currentState = key;
+  currentTheme = THEMES[key];
+  hudStatus.innerText = state.toUpperCase();
+  hudStatus.style.color = currentTheme.primary;
+};
+
+// Initial state
+window.setReactorState('Available');
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+# ============================================================
+# J.A.R.V.I.S — .gitignore
+# Keeps secrets, personal data, and build junk out of GitHub.
+# ============================================================
+
+# --- Secrets / environment -----------------------------------
+# .env holds your real API keys once you fill it in. NEVER commit it.
+# Only .env.example (the blank template) should go to GitHub.
+.env
+.env.*
+!.env.example
+
+# --- Python ----------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+ENV/
+
+# --- Native / compiled module -----------------------------------
+c_modules/*.o
+c_modules/*.so
+c_modules/*.dll
+c_modules/*.exe
+c_modules/*.obj
+
+# --- JARVIS personal data ---------------------------------------
+# Conversation history, voice recordings, your personal knowledge
+# vault, face-recognition images, and screen captures are all
+# generated at runtime on YOUR machine and are personal to you.
+# They must never be pushed to a public (or even private) repo.
+data/*.db
+data/*.db-journal
+data/*.mp3
+data/*.wav
+data/*.html
+data/*.txt
+data/chroma_db/*
+!data/chroma_db/.gitkeep
+data/faces/*
+!data/faces/.gitkeep
+data/Screenshots/*
+!data/Screenshots/.gitkeep
+data/Images/*
+!data/Images/.gitkeep
+
+# Live GUI state files (store your latest conversation turn) —
+# there are two copies of this folder in the project (frontend/files and
+# core/Frontend/Files), so this pattern matches *.data anywhere.
+**/Files/*.data
+**/files/*.data
+
+# --- OS / editor cruft -------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,4 @@
+# Optional local speech stack. Install into the same environment as J.A.R.V.I.S.
+faster-whisper>=1.1.0
+silero-vad>=5.1.2
+kokoro>=0.9.4
